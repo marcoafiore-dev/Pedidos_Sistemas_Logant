@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 
-const SISTEMAS = ['SIOC', 'SISFA', 'SIVA', 'Las Violetas', 'GesIndu', 'Otro'];
+const SISTEMAS = ['SIOC', 'SISFA', 'SIVA', 'Las Violetas', 'GesIndu', 'SAP', 'Otro'];
 const URGENCIAS = [
   { value: 'Baja', label: 'Baja (puede esperar)' },
   { value: 'Media', label: 'Media (preferiblemente pronto)' },
@@ -8,6 +8,8 @@ const URGENCIAS = [
   { value: 'Critica', label: 'Crítica (urgente)' },
 ];
 const AREAS = ['Administracion', 'Operaciones', 'Finanzas', 'Capital Humano', 'Sistemas', 'Comercial'];
+
+const requiereSistema = (tipo) => tipo === 'Mejora' || tipo === 'Incidente';
 
 const getUserName = () => {
   if (typeof window !== 'undefined' && window._spPageContextInfo) {
@@ -71,7 +73,7 @@ export default function Home() {
     setForm((prev) => ({
       ...prev,
       [field]: value,
-      ...(field === 'tipo' && value !== 'Mejora' ? { sistema: '' } : {}),
+      ...(field === 'tipo' && !requiereSistema(value) ? { sistema: '' } : {}),
     }));
   };
 
@@ -91,7 +93,7 @@ export default function Home() {
     if (!form.titulo) return setErrorMsg('Por favor completa el título del requerimiento');
     if (!form.solicitante) return setErrorMsg('Por favor ingresa tu nombre y apellido como Solicitante');
     if (!form.tipo) return setErrorMsg('Por favor selecciona el tipo de solicitud');
-    if (form.tipo === 'Mejora' && !form.sistema) return setErrorMsg('Por favor selecciona el sistema a mejorar');
+    if (requiereSistema(form.tipo) && !form.sistema) return setErrorMsg('Por favor selecciona el sistema');
     if (!form.necesidad) return setErrorMsg('Por favor completa el campo "¿Qué necesitas?"');
     if (!form.urgencia) return setErrorMsg('Por favor selecciona el nivel de urgencia');
     if (!form.justificacion) return setErrorMsg('Por favor completa la justificación');
@@ -141,7 +143,7 @@ export default function Home() {
       <div className="card">
         <div className="header">
           <h1>📋 Pedidos de Sistemas</h1>
-          <p>Solicita nuevos desarrollos o mejoras a sistemas existentes</p>
+          <p>Solicita nuevos desarrollos o mejoras, y reporta incidentes en sistemas existentes</p>
         </div>
 
         <form onSubmit={handleSubmit}>
@@ -176,11 +178,12 @@ export default function Home() {
               <option value="">-- Seleccionar --</option>
               <option value="Desarrollo nuevo">Desarrollo nuevo</option>
               <option value="Mejora">Mejora a sistema existente</option>
+              <option value="Incidente">Incidente en un sistema</option>
             </select>
 
-            {form.tipo === 'Mejora' && (
+            {requiereSistema(form.tipo) && (
               <>
-                <label>¿Cuál sistema deseas mejorar? *</label>
+                <label>{form.tipo === 'Incidente' ? '¿En qué sistema ocurre el incidente? *' : '¿Cuál sistema deseas mejorar? *'}</label>
                 <select value={form.sistema} onChange={update('sistema')}>
                   <option value="">-- Seleccionar --</option>
                   {SISTEMAS.map((s) => (
