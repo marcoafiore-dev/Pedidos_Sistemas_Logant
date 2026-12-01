@@ -11,7 +11,7 @@ const URGENCIAS = [
 ];
 const AREAS = ['Administracion', 'Operaciones', 'Finanzas', 'Capital Humano', 'Sistemas', 'Comercial'];
 
-const requiereSistema = (tipo) => tipo === 'Mejora' || tipo === 'Incidente';
+const requiereSistema = (tipo) => tipo === 'Evolutivo' || tipo === 'Incidente';
 
 const getUserName = () => {
   if (typeof window !== 'undefined' && window._spPageContextInfo) {
@@ -268,7 +268,7 @@ export default function Home() {
             <select value={form.tipo} onChange={update('tipo')}>
               <option value="">-- Seleccionar --</option>
               <option value="Desarrollo nuevo">Desarrollo nuevo</option>
-              <option value="Mejora">Mejora a sistema existente</option>
+              <option value="Evolutivo">Mejora a sistema existente</option>
               <option value="Incidente">Incidente en un sistema</option>
             </select>
 
