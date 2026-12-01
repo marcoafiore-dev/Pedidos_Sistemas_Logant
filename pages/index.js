@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { MAX_FILES, ALLOWED_EXTENSIONS, fileProblem } from '../lib/attachments';
 
 const SISTEMAS = ['SIOC', 'SISFA', 'SIVA', 'Las Violetas', 'GesIndu', 'SAP', 'Otro'];
 const URGENCIAS = [
@@ -58,11 +59,41 @@ const initialState = {
   solicitante: '',
 };
 
+const formatSize = (bytes) =>
+  bytes >= 1024 * 1024
+    ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+// Sube un archivo a la solicitud. Devuelve null si salió bien, o el motivo del error.
+const uploadFile = async (file, token) => {
+  try {
+    const res = await fetch('/api/uploadAttachment', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/octet-stream',
+        'x-upload-token': token,
+        'x-file-name': encodeURIComponent(file.name),
+      },
+      body: file,
+    });
+    if (res.ok) return null;
+    const data = await res.json().catch(() => ({}));
+    return data.error || `error ${res.status}`;
+  } catch (e) {
+    return 'falló la conexión';
+  }
+};
+
 export default function Home() {
   const [form, setForm] = useState(initialState);
   const [status, setStatus] = useState(null);
   const [errorMsg, setErrorMsg] = useState('');
   const [closeBlocked, setCloseBlocked] = useState(false);
+  const [files, setFiles] = useState([]);
+  const [fileMsg, setFileMsg] = useState('');
+  const [progress, setProgress] = useState('');
+  const [resultMsg, setResultMsg] = useState('');
+  const [warningMsg, setWarningMsg] = useState('');
 
   useEffect(() => {
     setForm(prev => ({ ...prev, solicitante: '' }));
@@ -77,6 +108,29 @@ export default function Home() {
     }));
   };
 
+  const addFiles = (e) => {
+    const selected = Array.from(e.target.files || []);
+    e.target.value = '';
+
+    const next = [...files];
+    const problems = [];
+    selected.forEach((file) => {
+      const problem = fileProblem(file.name, file.size);
+      if (problem) return problems.push(`${file.name}: ${problem}`);
+      if (next.some((f) => f.name === file.name && f.size === file.size)) return;
+      if (next.length >= MAX_FILES) return problems.push(`${file.name}: máximo ${MAX_FILES} archivos`);
+      next.push(file);
+    });
+
+    setFiles(next);
+    setFileMsg(problems.join(' · '));
+  };
+
+  const removeFile = (index) => {
+    setFiles(files.filter((_, i) => i !== index));
+    setFileMsg('');
+  };
+
   const handleClose = () => {
     window.close();
     setTimeout(() => {
@@ -89,6 +143,9 @@ export default function Home() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg('');
+    setResultMsg('');
+    setWarningMsg('');
+    setStatus(null);
 
     if (!form.titulo) return setErrorMsg('Por favor completa el título del requerimiento');
     if (!form.solicitante) return setErrorMsg('Por favor ingresa tu nombre y apellido como Solicitante');
@@ -130,11 +187,32 @@ export default function Home() {
         throw new Error(data.error || 'Error desconocido');
       }
 
+      // La solicitud ya quedó creada: un error en los adjuntos no debe duplicarla.
+      const failed = [];
+      for (let i = 0; i < files.length; i++) {
+        setProgress(`Subiendo archivo ${i + 1} de ${files.length}...`);
+        const problem = await uploadFile(files[i], data.uploadToken);
+        if (problem) failed.push(`${files[i].name} (${problem})`);
+      }
+
+      const attached = files.length - failed.length;
+      setResultMsg(
+        `✓ Solicitud Nº ${data.item.id} enviada exitosamente${attached ? ` con ${attached} adjunto${attached > 1 ? 's' : ''}` : ''}. Será revisada por el equipo de sistemas.`
+      );
+      if (failed.length) {
+        setWarningMsg(
+          `La solicitud se guardó, pero no se pudo adjuntar: ${failed.join(', ')}. No la envíes de nuevo: compartí esos archivos con el equipo de Sistemas indicando el Nº ${data.item.id}.`
+        );
+      }
       setStatus('success');
       setForm(initialState);
+      setFiles([]);
+      setFileMsg('');
     } catch (err) {
       setStatus('error');
       setErrorMsg(err.message);
+    } finally {
+      setProgress('');
     }
   };
 
@@ -259,7 +337,34 @@ export default function Home() {
           </section>
 
           <section>
-            <h2>6. Cronograma (Opcional)</h2>
+            <h2>6. Archivos adjuntos (Opcional)</h2>
+            <label htmlFor="adjuntos">Capturas, documentos o ejemplos</label>
+            <input
+              id="adjuntos"
+              type="file"
+              multiple
+              accept={ALLOWED_EXTENSIONS.map((x) => `.${x}`).join(',')}
+              onChange={addFiles}
+              disabled={status === 'sending'}
+            />
+            <small>Hasta {MAX_FILES} archivos de 4 MB cada uno: imágenes, PDF, Word, Excel, PowerPoint, CSV, texto o correos</small>
+            {files.length > 0 && (
+              <ul className="files">
+                {files.map((f, i) => (
+                  <li key={`${f.name}-${f.size}`}>
+                    <span>📎 {f.name} ({formatSize(f.size)})</span>
+                    <button type="button" className="remove" onClick={() => removeFile(i)} disabled={status === 'sending'}>
+                      Quitar
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {fileMsg && <div className="msg error filemsg">{fileMsg}</div>}
+          </section>
+
+          <section>
+            <h2>7. Cronograma (Opcional)</h2>
             <label>¿Para cuándo la necesitas?</label>
             <input type="date" value={form.fecha} onChange={update('fecha')} />
             <small>Fecha deseada de disponibilidad</small>
@@ -269,15 +374,16 @@ export default function Home() {
             <div className="msg info">Ya podés cerrar esta pestaña o ventana.</div>
           )}
           {status === 'success' && (
-            <div className="msg success">✓ Solicitud enviada exitosamente. Será revisada por el equipo de sistemas.</div>
+            <div className="msg success">{resultMsg}</div>
           )}
+          {warningMsg && <div className="msg warning">⚠ {warningMsg}</div>}
           {(status === 'error' || errorMsg) && (
             <div className="msg error">✗ {errorMsg || 'Error al enviar la solicitud. Por favor, intenta nuevamente.'}</div>
           )}
 
           <div className="actions">
             <button type="submit" disabled={status === 'sending'}>
-              {status === 'sending' ? 'Enviando...' : 'Enviar Solicitud'}
+              {status === 'sending' ? progress || 'Enviando...' : 'Enviar Solicitud'}
             </button>
             <button type="button" className="secondary" onClick={handleClose}>
               Cerrar
@@ -358,8 +464,34 @@ export default function Home() {
         .msg.success { background: #d1fae5; color: #065f46; }
         .msg.error { background: #fee2e2; color: #991b1b; }
         .msg.info { background: #dbeafe; color: #1e40af; }
+        .msg.warning { background: #fef3c7; color: #92400e; }
+        .msg.filemsg { margin: 10px 0 0; }
+        input[type="file"] { font-size: 14px; max-width: 100%; }
+        .files { list-style: none; margin: 10px 0 0; padding: 0; }
+        .files li {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 12px;
+          padding: 8px 12px;
+          border: 1px solid #e5e7eb;
+          border-radius: 8px;
+          margin-bottom: 6px;
+          font-size: 13px;
+          overflow-wrap: anywhere;
+        }
         .actions { display: flex; gap: 12px; }
-        button {
+        button.remove {
+          flex: none;
+          padding: 4px 10px;
+          font-size: 12px;
+          background: #f3f4f6;
+          color: #991b1b;
+          border: none;
+          border-radius: 6px;
+          cursor: pointer;
+        }
+        .actions button {
           flex: 1;
           padding: 14px;
           border-radius: 8px;
