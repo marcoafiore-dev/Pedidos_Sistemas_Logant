@@ -7,6 +7,11 @@ Formulario de solicitud de desarrollos/mejoras de sistemas para LOGANT. Envía l
 - API route serverless (`pages/api/createItem.js`) que autentica con Azure AD (client_credentials) y crea el item en SharePoint vía Microsoft Graph
 - API route `pages/api/uploadAttachment.js` que guarda los adjuntos en SharePoint
 
+## Aviso de cierre
+- El formulario pide un email `@logisticaantartica.com` (columna `EmailSolicitante`).
+- Un flujo de Power Automate envía el aviso cuando `Estado` pasa a `Cerrado`, con los comentarios del panel Comments del pedido, y completa `AvisoCierreEnviado`.
+- Escribir los comentarios antes de cerrar. En pedidos anteriores sin email, completarlo a mano antes de cerrar.
+
 ## Adjuntos
 - Hasta 5 archivos de 4 MB cada uno (Vercel limita cada request a ~4,5 MB). Tipos permitidos en `lib/attachments.js`.
 - Se guardan en `Documentos compartidos/Pedidos_Adjuntos/Pedido_<ID>/` del sitio Sistemas.

@@ -1,5 +1,6 @@
 import { connectToSite, LIST_ID } from '../../lib/graph';
 import { createUploadToken } from '../../lib/uploadToken';
+import { EMAIL_DOMAIN, isCompanyEmail, normalizeEmail } from '../../lib/email';
 
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -24,6 +25,12 @@ export default async function handler(req, res) {
       });
     }
 
+    if (!isCompanyEmail(formData.EmailSolicitante)) {
+      return res.status(400).json({
+        error: `Ingresá tu email de la empresa (${EMAIL_DOMAIN}). Si no ves el campo, recargá la página.`,
+      });
+    }
+
     const fields = {
       Title: formData.Title,
       Tipo: formData.Tipo,
@@ -34,6 +41,7 @@ export default async function handler(req, res) {
       Justificacion: formData.Justificacion,
       Solicitante: formData.Solicitante || 'Usuario Desconocido',
       Estado: formData.Estado || 'Nuevo',
+      EmailSolicitante: normalizeEmail(formData.EmailSolicitante),
     };
 
     if (formData.Sistema) {

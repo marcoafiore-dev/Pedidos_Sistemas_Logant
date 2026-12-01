@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { MAX_FILES, ALLOWED_EXTENSIONS, fileProblem } from '../lib/attachments';
+import { EMAIL_DOMAIN, isCompanyEmail, normalizeEmail } from '../lib/email';
 
 const SISTEMAS = ['SIOC', 'SISFA', 'SIVA', 'Las Violetas', 'GesIndu', 'SAP', 'Otro'];
 const URGENCIAS = [
@@ -57,6 +58,7 @@ const initialState = {
   justificacion: '',
   fecha: '',
   solicitante: '',
+  email: '',
 };
 
 const formatSize = (bytes) =>
@@ -149,6 +151,7 @@ export default function Home() {
 
     if (!form.titulo) return setErrorMsg('Por favor completa el título del requerimiento');
     if (!form.solicitante) return setErrorMsg('Por favor ingresa tu nombre y apellido como Solicitante');
+    if (!isCompanyEmail(form.email)) return setErrorMsg(`Por favor ingresa tu email de la empresa (${EMAIL_DOMAIN})`);
     if (!form.tipo) return setErrorMsg('Por favor selecciona el tipo de solicitud');
     if (requiereSistema(form.tipo) && !form.sistema) return setErrorMsg('Por favor selecciona el sistema');
     if (!form.necesidad) return setErrorMsg('Por favor completa el campo "¿Qué necesitas?"');
@@ -170,6 +173,7 @@ export default function Home() {
         Justificacion: form.justificacion,
         Fechadeentregaesperada: form.fecha || null,
         Solicitante: form.solicitante,
+        EmailSolicitante: normalizeEmail(form.email),
         Estado: 'Nuevo',
       },
     };
@@ -247,6 +251,15 @@ export default function Home() {
               onChange={update('solicitante')}
             />
             <small>Nombre y apellido. Esta persona será el punto focal contactado por Sistemas para avanzar en el relevamiento</small>
+
+            <label>Email *</label>
+            <input
+              type="email"
+              placeholder={`nombre.apellido${EMAIL_DOMAIN}`}
+              value={form.email}
+              onChange={update('email')}
+            />
+            <small>A este email te avisamos cuando el pedido se cierre</small>
           </section>
 
           <section>
@@ -436,7 +449,7 @@ export default function Home() {
           margin: 14px 0 6px;
           color: #1f2937;
         }
-        select, textarea, input[type="date"], input[type="text"] {
+        select, textarea, input[type="date"], input[type="text"], input[type="email"] {
           width: 100%;
           padding: 10px 12px;
           border: 1px solid #d1d5db;
